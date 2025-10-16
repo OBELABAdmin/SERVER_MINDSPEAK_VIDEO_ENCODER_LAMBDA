@@ -14,4 +14,6 @@ RUN pip install --no-cache-dir --upgrade -r /requirements.txt
 
 COPY ./main.py ${LAMBDA_TASK_ROOT}
 
+COPY ./video_bg_0922revised.png ${LAMBDA_TASK_ROOT}
+
 CMD ["main.handler"]

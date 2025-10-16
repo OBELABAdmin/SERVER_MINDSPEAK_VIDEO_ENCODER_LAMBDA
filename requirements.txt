@@ -1,3 +1,4 @@
 boto3
+requests
 --index-url https://obelab:obelab1234@rnd.obelab.com:4071/repository/pyOBELAB/simple
 pyOBELAB==0.1.22
