@@ -9,7 +9,6 @@ from io import BytesIO
 from PIL import Image
 from base64 import b64encode
 import requests
-import urllib.parse
 from pyobelab import BrainMaps
 
 logger = logging.getLogger()
@@ -28,10 +27,14 @@ def get_client_encode():
     client_code = b64encode((client_id + ':' + client_secret).encode('ascii'))
     return client_code.decode('ascii')
 
+def post_result(uuid, is_result, messages):
+    response = requests.post(url=f"{os.environ['SERVER_URL_PREFIX']}/v1/task/result/vft-video", headers={'Authorization': 'Basic ' + get_client_encode()}, data={"uuid": uuid, "is_result": is_result, "messages": messages})
+    logger.info(f'vft-video callback uuid={uuid} is_result={is_result} status_code={response.status_code}')
+
 def handler(event, context):
     logger.info(json.dumps(event))
-    bucket = event['Records'][0]['s3']['bucket']['name']
-    key = urllib.parse.unquote_plus(event['Records'][0]['s3']['object']['key'], encoding='utf-8')
+    bucket = event['bucket']
+    key = event['key']
     uuid = os.path.split(os.path.split(key)[0])[-1]
     logger.info(f'uuid: {uuid}')
     logger.info('Read Data...')
@@ -60,32 +63,10 @@ def handler(event, context):
             os.remove(d)
         os.remove(f"/tmp/{uuid}_brain_video.mp4")
 
-        response = requests.get(url=f"{os.environ.get('DEV_SERVER_URL_PREFIX')}/v1/task/valid-uuid?uuid={uuid}", headers={'Authorization': 'Basic ' + get_client_encode()}).json()
-        logger.info(response)
-        if response["data"]["is_exist"]:
-            logger.info(requests.post(url=f"{os.environ.get('DEV_SERVER_URL_PREFIX')}/v1/task/result/vft-video", headers={'Authorization': 'Basic ' + get_client_encode()},data={"uuid":uuid,"is_result":True,"messages":f"source/{uuid}/brain_video.mp4"}).json())
-            return None
-
-        response = requests.get(url=f"{os.environ.get('RELEASE_SERVER_URL_PREFIX')}/v1/task/valid-uuid?uuid={uuid}", headers={'Authorization': 'Basic ' + get_client_encode()}).json()
-        logger.info(response)
-        if response["data"]["is_exist"]:
-            logger.info(requests.post(url=f"{os.environ.get('RELEASE_SERVER_URL_PREFIX')}/v1/task/result/vft-video", headers={'Authorization': 'Basic ' + get_client_encode()},data={"uuid":uuid,"is_result":True,"messages":f"source/{uuid}/brain_video.mp4"}).json())
-            return None
-
-        
+        post_result(uuid, True, f"source/{uuid}/brain_video.mp4")
 
     except Exception as e:
-
-        response = requests.get(url=f"{os.environ.get('DEV_SERVER_URL_PREFIX')}/v1/task/valid-uuid?uuid={uuid}", headers={'Authorization': 'Basic ' + get_client_encode()}).json()
-        logger.info(response)
-        if response["data"]["is_exist"]:
-            logger.info(requests.post(url=f"{os.environ.get('DEV_SERVER_URL_PREFIX')}/v1/task/result/vft-video", headers={'Authorization': 'Basic ' + get_client_encode()},data={"uuid":uuid,"is_result":False,"messages":str(e)}).json())
-            return None
-
-        response = requests.get(url=f"{os.environ.get('RELEASE_SERVER_URL_PREFIX')}/v1/task/valid-uuid?uuid={uuid}", headers={'Authorization': 'Basic ' + get_client_encode()}).json()
-        logger.info(response)
-        if response["data"]["is_exist"]:
-            logger.info(requests.post(url=f"{os.environ.get('RELEASE_SERVER_URL_PREFIX')}/v1/task/result/vft-video", headers={'Authorization': 'Basic ' + get_client_encode()},data={"uuid":uuid,"is_result":False,"messages":str(e)}).json())
-            return None
+        logger.exception(e)
+        post_result(uuid, False, str(e))
 
         
